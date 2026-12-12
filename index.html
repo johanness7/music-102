@@ -82,18 +82,24 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .go{width:100%}
 .go2{width:100%;height:48px;margin-top:8px;color:var(--mute);font-weight:600}
 input[type=file]{display:none}
-@media (min-width:900px) and (hover:hover){
+#shuf{display:none}
+@media all{
+.list{scrollbar-width:none}.list::-webkit-scrollbar{display:none}
 .app{max-width:none;margin:0;padding-right:440px}
-.top{padding:22px 32px 0;min-height:76px;justify-content:flex-start}
+.top{padding:22px 32px 0;min-height:76px;justify-content:center}
 #lib,#closeOver{display:none}
 .stage{padding:10px 48px}.artzone{inset:10px 48px}
 .cap{font-size:clamp(28px,3.1vw,46px);padding:90px 28px 30px}
 .dock{width:100%;max-width:600px;align-self:center;padding:6px 32px 30px}
-.over{display:flex;position:fixed;top:0;right:0;bottom:0;width:440px;max-width:none;margin:0;padding:26px 28px;background:rgba(245,243,238,.72);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);border-left:1px solid var(--hair);animation:none!important}
+.over{display:flex;position:fixed;top:0;right:0;bottom:0;left:auto;width:440px;max-width:none;margin:0;padding:26px 28px;background:rgba(245,243,238,.72);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);border-left:1px solid var(--hair);animation:none!important}
 .bar b{font-size:26px}
 .item{padding:12px 10px;border-radius:4px}.item:hover{background:rgba(20,20,20,.05)}
 .cb:hover{background:rgba(20,20,20,.07)}.cb.on:hover,.tp .go:hover{background:#000;color:var(--paper)}
 .sm:hover{color:var(--ink)}
+.tp{position:relative}
+.vol{display:flex;align-items:center;justify-content:center;gap:2px;margin-top:6px}
+.vol .cb{height:40px;min-width:40px;padding:0}
+.vol input{width:104px}
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
 </style>
@@ -105,14 +111,12 @@ input[type=file]{display:none}
     <div class="grp">
       <button class="cb" id="shuf" aria-label="Shuffle"></button>
       <button class="cb" id="loop" aria-label="Repeat"></button>
-      <button class="cb" id="tmr" aria-label="Sleep timer"><span id="tmrIc"></span><span id="tmrLeft" hidden></span></button>
     </div>
     <button class="cb" id="lib" aria-label="Songs"></button>
   </header>
   <section class="stage">
     <div class="artzone" id="artzone"></div>
     <div class="cta" id="ctaAdd" hidden><label class="btn" for="picker">Add songs</label></div>
-    <div class="cta" id="ctaGo" hidden><button class="btn" id="goBtn">Play</button></div>
   </section>
   <footer class="dock">
     <div class="err" id="err" hidden></div>
@@ -123,6 +127,7 @@ input[type=file]{display:none}
       <button class="cb go" id="play" aria-label="Play"></button>
       <button class="cb" id="next" aria-label="Next"></button>
     </div>
+    <div class="vol"><button class="cb" id="mute" aria-label="Mute"></button><input type="range" id="volume" min="0" max="100" value="100" aria-label="Volume" /></div>
   </footer>
 </main>
 <section class="over" id="over">
@@ -155,8 +160,9 @@ const ICON={
  del:S('<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>',18),
  x:S('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',18)
 };
-for(const k of["prev","next","loop","shuf","lib"])$(k).innerHTML=ICON[k];$("tmrIc").innerHTML=ICON.tmr;
-const DESK=matchMedia("(min-width:900px) and (hover:hover)");
+ICON.loop1=S('<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/><path d="M11 10l1.6-1.1V15"/>');
+for(const k of["prev","next","loop","shuf","lib"])$(k).innerHTML=ICON[k];
+const DESK={matches:true,addEventListener(){}};
 const closeLib=()=>{if(!DESK.matches)$("over").classList.remove("open")};
 
 /* ---------- Cover aus Dateien lesen (MP3, M4A/MP4, FLAC) ---------- */
@@ -227,14 +233,15 @@ function showArt(t,dir){const z=$("artzone");
  if(!t)return;const a=makeArt(t);a.classList.add(dir==="next"?"in-r":dir==="prev"?"in-l":"in-f");z.appendChild(a)}
 
 /* ---------- Playback ---------- */
-function load(id,dir){const t=st.tracks.find(x=>x.id===id);if(!t)return;const changed=id!==st.cur;
+function load(id,dir,paused){const t=st.tracks.find(x=>x.id===id);if(!t)return;const changed=id!==st.cur;
  if(!dir&&st.cur&&changed)dir=st.tracks.findIndex(x=>x.id===id)>st.tracks.findIndex(x=>x.id===st.cur)?"next":"prev";
  if(st.cur&&changed)st.hist.push(st.cur);if(st.hist.length>50)st.hist.shift();
- st.cur=id;audio.src=t.url;audio.volume=1;audio.play().catch(()=>{});
+ st.cur=id;audio.src=t.url;audio.volume=(st.vol??1);if(!paused)audio.play().catch(()=>{});
  if(changed||!curArt()){showArt(t,dir);setBg(t)}
  ui();if($("over").classList.contains("open"))renderList();
  if("mediaSession"in navigator){const m={title:t.title};if(t.coverUrl)m.artwork=[{src:t.coverUrl,sizes:"512x512",type:t.cover.type}];navigator.mediaSession.metadata=new MediaMetadata(m)}}
-function toggle(){if(!st.cur){if(st.tracks.length)load(st.shuf?st.tracks[Math.floor(Math.random()*st.tracks.length)].id:st.tracks[0].id);else openLib();return}audio.paused?audio.play().catch(()=>{}):audio.pause()}
+function toggle(){if(!st.cur){if(st.tracks.length)load(pickStart());else openLib();return}audio.paused?audio.play().catch(()=>{}):audio.pause()}
+const pickStart=()=>st.shuf?st.tracks[Math.floor(Math.random()*st.tracks.length)].id:st.tracks[0].id;
 function pickRandom(){const p=st.tracks.filter(x=>x.id!==st.cur);return p.length?p[Math.floor(Math.random()*p.length)].id:st.cur}
 function next(auto){if(!st.tracks.length)return;
  if(st.shuf&&st.tracks.length>1)return load(pickRandom(),"next");
@@ -247,8 +254,8 @@ function prev(){if(!st.tracks.length)return;if(audio.currentTime>3){audio.curren
 
 function ui(){const t=get(),pl=!audio.paused&&!!t;
  $("play").innerHTML=pl?ICON.pause:ICON.play;$("play").setAttribute("aria-label",pl?"Pause":"Play");
- $("loop").classList.toggle("on",st.loop);$("shuf").classList.toggle("on",st.shuf);$("tmr").classList.toggle("on",!!st.tEnd);
- $("ctaAdd").hidden=st.tracks.length>0;$("ctaGo").hidden=!st.tracks.length||!!t;
+ $("loop").classList.toggle("on",st.loop);$("loop").innerHTML=st.loop?ICON.loop1:ICON.loop;$("shuf").classList.toggle("on",st.shuf);
+ $("ctaAdd").hidden=st.tracks.length>0;
  if(!t){$("cur").textContent=$("dur").textContent="0:00";$("seek").value=0;setRange($("seek"))}
  else $("dur").textContent=fmt(audio.duration||t.duration||0)}
 
@@ -261,7 +268,7 @@ audio.onended=()=>{if(st.loop){audio.currentTime=0;audio.play().catch(()=>{})}el
 audio.onerror=()=>{if(st.cur){err("This file can't be played");ui()}};
 sk.oninput=()=>{scrub=true;setRange(sk);if(audio.duration)$("cur").textContent=fmt(sk.value/1000*audio.duration)};
 sk.onchange=()=>{if(audio.duration)audio.currentTime=sk.value/1000*audio.duration;scrub=false};
-$("play").onclick=toggle;$("next").onclick=()=>next(false);$("prev").onclick=prev;$("goBtn").onclick=toggle;
+$("play").onclick=toggle;$("next").onclick=()=>next(false);$("prev").onclick=prev;
 $("loop").onclick=()=>{st.loop=!st.loop;ui()};$("shuf").onclick=()=>{st.shuf=!st.shuf;ui()};
 if("mediaSession"in navigator){const ms=navigator.mediaSession;ms.setActionHandler("play",toggle);ms.setActionHandler("pause",toggle);ms.setActionHandler("nexttrack",()=>next(false));ms.setActionHandler("previoustrack",prev)}
 document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;
@@ -294,20 +301,19 @@ function renderList(){const L=$("list");$("count").textContent=st.tracks.length+
   r.innerHTML=`<div class="th" style='background-image:${th}'></div><div class="n"><div class="t">${esc(t.title)}</div><div class="d">${fmt(t.duration)}</div></div>`;
   r.onclick=()=>{load(t.id);closeLib()};
   const a=document.createElement("div");a.style.cssText="display:flex";a.onclick=e=>e.stopPropagation();
-  const rn=document.createElement("button");rn.className="sm";rn.innerHTML=ICON.edit;rn.setAttribute("aria-label","Rename");rn.onclick=()=>renameDlg(t.id);
   const dl=document.createElement("button");dl.className="sm";dl.innerHTML=ICON.del;dl.setAttribute("aria-label","Delete");
-  dl.onclick=async()=>{if(st.cur===t.id){audio.pause();audio.removeAttribute("src");audio.load();st.cur=null;showArt(null);setBg(null)}
-   URL.revokeObjectURL(t.url);if(t.coverUrl)URL.revokeObjectURL(t.coverUrl);st.tracks=st.tracks.filter(x=>x.id!==t.id);st.hist=st.hist.filter(x=>x!==t.id);await DB.del(t.id);ui();renderList()};
-  a.append(rn,dl);r.appendChild(a);L.appendChild(r)})}
+  dl.onclick=()=>deleteDlg(t.id);
+  a.append(dl);r.appendChild(a);L.appendChild(r)})}
 
 const readDur=url=>new Promise(res=>{const a=new Audio();a.preload="metadata";a.src=url;a.onloadedmetadata=()=>res(isFinite(a.duration)?a.duration:0);a.onerror=()=>res(0)});
 const fixType=f=>/\.(m4a|m4b|mp4)$/i.test(f.name)&&f.type!=="audio/mp4"?new Blob([f],{type:"audio/mp4"}):f;
+const isDup=f=>{const ti=f.name.replace(/\.[^/.]+$/,"").trim();return st.tracks.some(x=>x.title===ti&&x.blob&&x.blob.size===f.size)};
 async function importFiles(list){const files=[...list];if(!files.length)return;let n=0;
- for(const f of files){const blob=fixType(f),url=URL.createObjectURL(blob),dur=await readDur(url),cover=await readCover(f);
+ for(const f of files){if(isDup(f))continue;const blob=fixType(f),url=URL.createObjectURL(blob),dur=await readDur(url),cover=await readCover(f);
   const t={id:uid(),title:f.name.replace(/\.[^/.]+$/,"").trim(),duration:dur,addedAt:Date.now()+n,blob,cover,url,coverUrl:cover?URL.createObjectURL(cover):null};
   st.tracks.unshift(t);await DB.put(rec(t));n++}
  renderList();
- if(!st.cur&&st.tracks.length){load(st.shuf?st.tracks[Math.floor(Math.random()*st.tracks.length)].id:st.tracks[0].id);closeLib()}else ui()}
+ if(!st.cur&&st.tracks.length){load(pickStart(),undefined,true);closeLib()}else ui()}
 $("picker").onchange=e=>{importFiles(e.target.files);e.target.value=""};
 window.addEventListener("dragover",e=>e.preventDefault());
 window.addEventListener("drop",e=>{e.preventDefault();importFiles([...(e.dataTransfer?e.dataTransfer.files:[])].filter(f=>f.type.startsWith("audio")||/\.(mp3|m4a|m4b|aac|mp4|wav|ogg|flac)$/i.test(f.name)))});
@@ -324,33 +330,31 @@ function renameDlg(id){const t=st.tracks.find(x=>x.id===id);if(!t)return;
   if(st.cur===t.id){const c=document.querySelector(".art:not(.out) .cap");if(c)c.textContent=v}ui();renderList()};
  $("rok").onclick=save;i.onkeydown=e=>{if(e.key==="Enter")save()}}
 
-/* ---------- Sleep timer ---------- */
-function tick(){const left=st.tEnd-Date.now();
- if(left<=0){clearInterval(st.tInt);st.tEnd=0;$("tmrLeft").hidden=true;fadeOut();return}
- $("tmrLeft").hidden=false;$("tmrLeft").textContent=fmt(left/1000)}
-function fadeOut(){let v=audio.volume;const f=setInterval(()=>{v-=.05;if(v<=0){clearInterval(f);audio.pause();audio.volume=1;ui()}else audio.volume=v},120);ui()}
-function stopTimer(){clearInterval(st.tInt);st.tInt=null;st.tEnd=0;$("tmrLeft").hidden=true;$("tmrLeft").textContent="";ui()}
-$("tmr").onclick=()=>{
- const left=st.tEnd?Math.ceil((st.tEnd-Date.now())/60000):0,init=left||30;
- dlg(`<div class="row"><h2>Sleep timer</h2>${X}</div>
- <div class="big"><span id="tv">${init}</span><small>min</small></div>
- <input type="range" id="ts" min="1" max="180" step="1" value="${init}" aria-label="Minutes" />
- <div class="chips">${[15,30,45,60].map(m=>`<button class="chip" data-m="${m}">${m}</button>`).join("")}</div>
- <button class="btn go" id="tgo">${st.tEnd?"Update timer":"Start timer"}</button>
- ${st.tEnd?'<button class="go2" id="tcl">Cancel timer</button>':""}`);
- $("dx").onclick=closeDlg;const s=$("ts");
- const sync=()=>{$("tv").textContent=s.value;s.style.setProperty("--p",(s.value-1)/179*100+"%");document.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c.dataset.m===s.value))};
- s.oninput=sync;sync();
- document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{s.value=c.dataset.m;sync()});
- $("tgo").onclick=()=>{const m=+s.value;clearInterval(st.tInt);st.tEnd=Date.now()+m*60000;st.tInt=setInterval(tick,1000);tick();closeDlg();ui()};
- if($("tcl"))$("tcl").onclick=()=>{stopTimer();closeDlg()}};
+function deleteDlg(id){const t=st.tracks.find(x=>x.id===id);if(!t)return;
+ dlg(`<div class="row"><h2>Delete song?</h2>${X}</div><p style="margin:14px 0 20px;line-height:1.5;color:var(--mute)">\u201c${esc(t.title)}\u201d will be removed from this device. This can't be undone.</p><button class="btn go" id="dok" style="background:#b3261e">Delete</button><button class="go2" id="dcn">Cancel</button>`);
+ $("dx").onclick=$("dcn").onclick=closeDlg;
+ $("dok").onclick=async()=>{closeDlg();const wasCur=st.cur===id;
+  if(wasCur){audio.pause();audio.removeAttribute("src");audio.load();st.cur=null;showArt(null);setBg(null)}
+  URL.revokeObjectURL(t.url);if(t.coverUrl)URL.revokeObjectURL(t.coverUrl);
+  st.tracks=st.tracks.filter(x=>x.id!==id);st.hist=st.hist.filter(x=>x!==id);await DB.del(id);
+  if(wasCur&&st.tracks.length)load(pickStart(),"next",true);ui();renderList()}}
+
+/* ---------- Volume (desktop) ---------- */
+ICON.vol=S('<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>');
+ICON.mute=S('<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/>');
+const vs=$("volume");let lastVol=1;
+function setVol(v){v=Math.max(0,Math.min(1,v));st.vol=v;audio.volume=v;vs.value=Math.round(v*100);setRange(vs);$("mute").innerHTML=v===0?ICON.mute:ICON.vol;try{localStorage.setItem("vol",v)}catch(e){}}
+vs.oninput=()=>{if(+vs.value>0)lastVol=vs.value/100;setVol(vs.value/100)};
+$("mute").onclick=()=>{if(st.vol>0){lastVol=st.vol;setVol(0)}else setVol(lastVol||1)};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.code==="ArrowUp"){e.preventDefault();setVol((st.vol??1)+.05)}else if(e.code==="ArrowDown"){e.preventDefault();setVol((st.vol??1)-.05)}});
+{let v=1;try{const x=parseFloat(localStorage.getItem("vol"));if(x>=0&&x<=1)v=x}catch(e){}if(v>0)lastVol=v;setVol(v)}
 
 /* ---------- Init ---------- */
 (async()=>{await DB.init();const saved=await DB.all();
  if(Array.isArray(saved)&&saved.length){saved.sort((a,b)=>(b.addedAt||0)-(a.addedAt||0));
   for(const r of saved){if(r.cover===undefined){r.cover=await readCover(r.blob);DB.put(rec(r))}
    st.tracks.push({...r,url:URL.createObjectURL(r.blob),coverUrl:r.cover?URL.createObjectURL(r.cover):null})}}
- ui();const deskSync=()=>{if(DESK.matches){$("over").classList.add("open");renderList()}else{$("over").classList.remove("open")}};deskSync();DESK.addEventListener("change",deskSync)})();
+ if(st.tracks.length)load(pickStart(),undefined,true);ui();const deskSync=()=>{if(DESK.matches){$("over").classList.add("open");renderList()}else{$("over").classList.remove("open")}};deskSync();DESK.addEventListener("change",deskSync)})();
 </script>
 </body>
 </html>
